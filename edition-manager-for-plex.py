@@ -20,6 +20,7 @@ from modules.VideoCodec import get_VideoCodec
 from modules.Resolution import get_Resolution
 from modules.DynamicRange import get_DynamicRange
 from modules.ContentRating import get_ContentRating
+from modules.ssl_config import get_verify_ssl, set_verify_ssl
 from pathlib import Path
 from flask import Flask, request
 from configparser import ConfigParser
@@ -42,12 +43,14 @@ def initialize_settings():
         token = config.get('server', 'token')
         skip_libraries = set(re.split(r'[；;]', config.get('server', 'skip_libraries'))) if config.has_option('server', 'skip_libraries') else set()
         language = config.get('server', 'language') if config.has_option('server', 'language') else 'en'
+        verify_ssl = config.getboolean('server', 'verify_ssl', fallback=True)
+        set_verify_ssl(verify_ssl)
         module_mapping = {'片源版本': 'Source', '分辨率': 'Resolution', '音频编码': 'AudioCodec', '视频编码': 'VideoCodec', '帧率': 'FrameRate', '比特率': 'Bitrate', '时长': 'Duration', '评分': 'Rating', '剪辑版本': 'Cut', '发行版本': 'Release', '动态范围': 'DynamicRange', '国家': 'Country', '内容分级': 'ContentRating', '大小': 'Size'}
         modules = re.split(r'[；;]', config.get('modules', 'order')) if config.has_option('modules', 'order') else ['Source', 'Resolution', 'AudioCodec', 'VideoCodec', 'FrameRate', 'Bitrate', 'Duration', 'Rating', 'Cut', 'Release', 'DynamicRange', 'Country', 'ContentRating', 'Size']
         modules = [module_mapping.get(module, module) for module in modules]
         try:
             headers = {'X-Plex-Token': token, 'Accept': 'application/json'}
-            response = requests.get(server, headers=headers)
+            response = requests.get(server, headers=headers, verify=get_verify_ssl())
             response.raise_for_status()
             server_name = response.json()['MediaContainer']['friendlyName']
             if language == 'zh':
@@ -66,11 +69,11 @@ def initialize_settings():
 # 获取并处理所有电影
 def process_movies(server, token, skip_libraries, language, modules):
     headers = {'X-Plex-Token': token, 'Accept': 'application/json'}
-    libraries = requests.get(f'{server}/library/sections', headers=headers).json()['MediaContainer']['Directory']
+    libraries = requests.get(f'{server}/library/sections', headers=headers, verify=get_verify_ssl()).json()['MediaContainer']['Directory']
     for library in libraries:
         if library['type'] == 'movie' and library['title'] not in skip_libraries:
             library_key = library['key']
-            response = requests.get(f'{server}/library/sections/{library_key}/all', headers=headers).json()
+            response = requests.get(f'{server}/library/sections/{library_key}/all', headers=headers, verify=get_verify_ssl()).json()
             if 'MediaContainer' in response and 'Metadata' in response['MediaContainer']:
                 library_movies = response['MediaContainer']['Metadata']
                 logger.info(f'')
@@ -157,7 +160,7 @@ def update_movie(server, token, movie, tags, language):
         movie_id = movie['ratingKey']
         edition_title = ' · '.join(tags)
         params = {'type': 1, 'id': movie_id, 'editionTitle.value': edition_title, 'editionTitle.locked': 1}
-        requests.put(f'{server}/library/metadata/{movie_id}', headers={'X-Plex-Token': token}, params=params)
+        requests.put(f'{server}/library/metadata/{movie_id}', headers={'X-Plex-Token': token}, params=params, verify=get_verify_ssl())
         if language == 'zh':
             logger.info(f'{movie["title"]}：{edition_title}')
         else:
@@ -170,7 +173,7 @@ def update_movie(server, token, movie, tags, language):
 def process_new_movie(server, token, metadata, language, modules):
     # 获取新增电影的详细信息
     headers = {'X-Plex-Token': token, 'Accept': 'application/json'}
-    response = requests.get(f'{server}{metadata["key"]}', headers=headers)
+    response = requests.get(f'{server}{metadata["key"]}', headers=headers, verify=get_verify_ssl())
     data = response.json()
 
     # 提取文件的路径和名称
@@ -249,7 +252,7 @@ def reset_movie(server, token, movie, language):
     if existing_edition:
         movie_id = movie['ratingKey']
         params = {'type': 1, 'id': movie_id, 'editionTitle.value': '', 'editionTitle.locked': 0}
-        requests.put(f'{server}/library/metadata/{movie_id}', headers={'X-Plex-Token': token}, params=params)
+        requests.put(f'{server}/library/metadata/{movie_id}', headers={'X-Plex-Token': token}, params=params, verify=get_verify_ssl())
         if language == 'zh':
             logger.info(f'已重置{movie["title"]}')
         else:
@@ -261,11 +264,11 @@ def reset_movie(server, token, movie, language):
 # 重置所有电影的版本信息
 def reset_movies(server, token, skip_libraries, language):
     headers = {'X-Plex-Token': token, 'Accept': 'application/json'}
-    libraries = requests.get(f'{server}/library/sections', headers=headers).json()['MediaContainer']['Directory']
+    libraries = requests.get(f'{server}/library/sections', headers=headers, verify=get_verify_ssl()).json()['MediaContainer']['Directory']
     for library in libraries:
         if library['type'] == 'movie' and library['title'] not in skip_libraries:
             library_key = library['key']
-            response = requests.get(f'{server}/library/sections/{library_key}/all', headers=headers).json()
+            response = requests.get(f'{server}/library/sections/{library_key}/all', headers=headers, verify=get_verify_ssl()).json()
             if 'MediaContainer' in response and 'Metadata' in response['MediaContainer']:
                 library_movies = response['MediaContainer']['Metadata']
                 logger.info(f'')

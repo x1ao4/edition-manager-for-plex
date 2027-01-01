@@ -1,5 +1,6 @@
 import re
 import requests
+from modules.ssl_config import get_verify_ssl
 
 def get_Source(file_name, server, token, movie_id):
     # 定义一个内部函数来匹配片源版本
@@ -63,7 +64,7 @@ def get_Source(file_name, server, token, movie_id):
     # 如果从文件名中获取不到片源版本信息，发送请求获取元数据
     if source is None:
         headers = {'X-Plex-Token': token, 'Accept': 'application/json'}
-        response = requests.get(f'{server}/library/metadata/{movie_id}', headers=headers)
+        response = requests.get(f'{server}/library/metadata/{movie_id}', headers=headers, verify=get_verify_ssl())
         data = response.json()
 
         # 从元数据中获取视频流的 title

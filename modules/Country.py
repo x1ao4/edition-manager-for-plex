@@ -1,9 +1,10 @@
 import requests
+from modules.ssl_config import get_verify_ssl
 
 def get_Country(server, token, movie_id, language):
     # 发送请求获取元数据
     headers = {'X-Plex-Token': token, 'Accept': 'application/json'}
-    response = requests.get(f'{server}/library/metadata/{movie_id}', headers=headers)
+    response = requests.get(f'{server}/library/metadata/{movie_id}', headers=headers, verify=get_verify_ssl())
     data = response.json()
 
     # 从响应中提取国家信息

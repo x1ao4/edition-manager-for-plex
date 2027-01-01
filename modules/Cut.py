@@ -1,5 +1,6 @@
 import re
 import requests
+from modules.ssl_config import get_verify_ssl
 
 def get_Cut(file_name, server, token, movie_id, language):
     # 定义剪辑版本的英文名称和对应的中文名称
@@ -27,7 +28,7 @@ def get_Cut(file_name, server, token, movie_id, language):
 
     # 如果从文件名中获取不到剪辑版本信息，发送请求获取元数据
     headers = {'X-Plex-Token': token, 'Accept': 'application/json'}
-    response = requests.get(f'{server}/library/metadata/{movie_id}', headers=headers)
+    response = requests.get(f'{server}/library/metadata/{movie_id}', headers=headers, verify=get_verify_ssl())
     data = response.json()
 
     # 从元数据中获取视频流的 title
